@@ -2,6 +2,7 @@ import { Component, ElementRef, OnDestroy, OnInit, effect, inject, signal, viewC
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Paquet } from '../../core/models/paquet';
 import { CatalogueService } from '../../core/services/catalogue.service';
+import { transformerCarteMentale } from '../../core/util/carte-mentale';
 import { rendreMarkdown } from '../../core/util/markdown';
 
 type Onglet = 'fiche' | 'carte';
@@ -75,8 +76,7 @@ export class FichePage implements OnInit, OnDestroy {
 
   private async dessiner(svg: SVGSVGElement, markdown: string): Promise<void> {
     try {
-      const [{ Transformer }, { Markmap }] = await Promise.all([import('markmap-lib'), import('markmap-view')]);
-      const { root } = new Transformer().transform(markdown);
+      const [root, { Markmap }] = await Promise.all([transformerCarteMentale(markdown), import('markmap-view')]);
       this.carte?.destroy();
       svg.replaceChildren();
       this.carte = Markmap.create(svg, { duration: 250, maxWidth: 260, initialExpandLevel: 3 }, root);

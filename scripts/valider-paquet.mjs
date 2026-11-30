@@ -53,6 +53,8 @@ if (typeof p !== 'object' || p === null || Array.isArray(p)) {
   for (const k of ['matiere', 'titre', 'fiche', 'carteMentale']) if (!chaine(p[k])) err(`${k} manquant ou vide`);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(p.genereLe ?? '')) err('genereLe doit être une date AAAA-MM-JJ');
   for (const k of ['sources', 'cartes', 'qcm', 'exercices', 'pointsAVerifier']) if (!Array.isArray(p[k])) err(`${k} doit être un tableau`);
+  // La carte mentale est affichée par markmap, qui n'échappe pas le HTML : aucun chevron autorisé (audit RT-01)
+  if (typeof p.carteMentale === 'string' && /[<>]/.test(p.carteMentale)) err('carteMentale ne doit pas contenir de HTML (caractères < et >)');
 }
 
 const sources = Array.isArray(p?.sources) ? p.sources : [];

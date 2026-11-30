@@ -8,7 +8,7 @@ import {
   signInWithRedirect,
   signOut,
 } from 'firebase/auth';
-import { collection, getDocs, limit, query } from 'firebase/firestore';
+import { clearIndexedDbPersistence, collection, getDocsFromServer, limit, query, terminate } from 'firebase/firestore';
 import { FirebaseService } from './firebase.service';
 
 /**
@@ -60,11 +60,13 @@ export class AuthService {
 
   /**
    * Teste une lecture du catalogue : les règles Firestore ne l'autorisent qu'aux e-mails de la
-   * liste blanche. Hors ligne, on se fie au dernier résultat connu sur cet appareil.
+   * liste blanche. Hors ligne, on se fie au dernier résultat connu pour CE compte sur cet appareil.
+   * La réponse doit venir du serveur : le cache Firestore est partagé par tous les comptes du
+   * navigateur et ne prouve rien (audit RT-05).
    */
   private async verifierAcces(uid: string): Promise<Acces> {
     try {
-      await getDocs(query(collection(this.fb.db, 'catalogue'), limit(1)));
+      await getDocsFromServer(query(collection(this.fb.db, 'catalogue'), limit(1)));
       localStorage.setItem(cleAutorise(uid), '1');
       return 'autorise';
     } catch (e) {
@@ -94,7 +96,21 @@ export class AuthService {
     }
   }
 
+  /**
+   * Déconnecte, puis vide le cache Firestore (cours mis en cache) et recharge l'app : sur un poste
+   * partagé, le compte suivant ne retrouve pas le contenu du précédent (audit RT-05).
+   * La progression locale (IndexedDB, une base par compte) est conservée pour la prochaine connexion.
+   */
   async deconnecter(): Promise<void> {
-    if (this.fb.actif) await signOut(this.fb.auth);
+    if (!this.fb.actif) return;
+    const db = this.fb.db;
+    await signOut(this.fb.auth);
+    try {
+      await terminate(db);
+      await clearIndexedDbPersistence(db);
+    } catch {
+      // Cache utilisé par un autre onglet : la déconnexion reste effective, seul le vidage est reporté
+    }
+    location.assign('/connexion');
   }
 }
