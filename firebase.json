@@ -1,8 +1,13 @@
 {
   "firestore": { "rules": "firestore.rules" },
+  "emulators": {
+    "firestore": { "port": 8080 },
+    "ui": { "enabled": false },
+    "singleProjectMode": true
+  },
   "hosting": {
     "public": "dist/revisio/browser",
-    "ignore": ["firebase.json", "**/.*", "**/node_modules/**"],
+    "ignore": ["firebase.json", "**/.*", "**/node_modules/**", "content/**"],
     "rewrites": [{ "source": "**", "destination": "/index.html" }],
     "headers": [
       {

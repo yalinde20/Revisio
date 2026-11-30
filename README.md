@@ -12,19 +12,39 @@ npm start            # http://localhost:4200
 npm run test:ci      # tests unitaires (Chrome sans interface)
 ```
 
-## Ajouter un cours
+## Ajouter un cours (en local)
 
 1. Générer le paquet avec `/reviser` (dans le Jarvis), puis le copier dans `public/content/<id>.json`.
 2. `npm run valider -- public/content/<id>.json` : contrôle le paquet.
 3. `npm run indexer` : met à jour `public/content/index.json` (catalogue).
 
-`public/content/` n'est **pas versionné** : le contenu dérive des cours des enseignants et ne doit pas être déployé tel quel. Avant la mise en ligne, le contenu passera par Firestore, lisible uniquement par les comptes autorisés (`firestore.rules`).
+`public/content/` n'est **pas versionné** et n'est jamais déployé : le contenu dérive des cours des enseignants. En développement (`npm start`), l'app lit ces fichiers sans connexion. En production, elle lit Firestore.
+
+## Firebase (projet `revisio-6da4f`)
+
+- **Connexion** Google ; accès réservé aux e-mails de la collection `autorises`.
+- **Contenu** : `catalogue/{id}` (fiche du cours) et `cours/{id}` (paquet), en lecture seule pour les comptes autorisés.
+- **Progression** : `utilisateurs/{uid}/cartes` et `utilisateurs/{uid}/resultats`, synchronisée avec IndexedDB (la version la plus récente gagne, fonctionne hors ligne).
+- **Règles** : `firestore.rules`, testées sur l'émulateur avec `npm run test:rules` (Java requis).
+- Tester Firebase en local : `localStorage.setItem('revisio.firebase', '1')` dans la console du navigateur, puis recharger.
+
+### Scripts d'administration
+
+Ils utilisent la clé du compte de service, rangée **hors des dépôts** dans `~/.revisio/serviceAccount.json` (ou `REVISIO_CLE`). Ne jamais la committer ni la coller dans un chat.
+
+```bash
+npm run publier -- chemin/vers/paquet.json     # publie un cours (le valide d'abord)
+npm run publier -- --retirer <id>              # retire un cours
+npm run autoriser -- eleve@gmail.com           # ajoute un e-mail à la liste blanche
+npm run autoriser -- --retirer eleve@gmail.com
+npm run autoriser -- --liste
+npm run deployer                               # build + règles Firestore + hébergement (firebase login requis)
+```
 
 ## État
 
-- Fait : catalogue, page de cours, flashcards (vrai/faux, réponse courte tolérante aux accents, à la casse et aux fautes de frappe) avec répétition espacée FSRS, QCM (entraînement avec correction immédiate ou examen chronométré, choix multiples, reprise de ses erreurs), exercices (auto-évaluation, indices, Parsons en touchant les lignes), fiche de synthèse et carte mentale (markmap). Progression hors ligne dans IndexedDB.
-- À faire : comptes Firebase et liste blanche, synchronisation de la progression, publication vers Firestore, export Anki.
-- Le projet Firebase n'existe pas encore (à créer dans la console, puis `firebase deploy --only firestore:rules`). Les règles sont écrites mais pas testées sur l'émulateur.
+- Fait : catalogue, page de cours, flashcards FSRS, QCM (entraînement et examen chronométré), exercices (Parsons, auto-évaluation), fiche et carte mentale, connexion Google avec liste blanche, contenu et progression dans Firestore, règles testées.
+- À faire : premier déploiement, export Anki, audit de sécurité avant d'inviter des camarades.
 
 ## Commits
 

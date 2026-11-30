@@ -16,3 +16,6 @@ serviceAccount*.json
 
 # Contenu des cours (dérivé des cours des enseignants) : jamais versionné ni déployé tel quel
 /public/content/*
+
+# Journaux de l'émulateur Firebase
+*-debug.log

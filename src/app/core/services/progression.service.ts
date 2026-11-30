@@ -1,10 +1,11 @@
-import { Injectable } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 import { openDB, IDBPDatabase } from 'idb';
 import { Card } from 'ts-fsrs';
 import { CarteFsrsJson, deserialiser, planifier, serialiser } from '../engine/planification';
 import { ResultatQcm } from '../engine/qcm';
+import { AuthService } from './auth.service';
 
-interface LigneCarte {
+export interface LigneCarte {
   /** `${coursId}/${carteId}` */
   cle: string;
   coursId: string;
@@ -12,10 +13,8 @@ interface LigneCarte {
   carte: CarteFsrsJson;
 }
 
-const NOM_BASE = 'revisio';
-
 /** Dernier résultat d'une question de QCM ou d'un exercice. */
-interface LigneResultat {
+export interface LigneResultat {
   /** `${coursId}/${elementId}` */
   cle: string;
   coursId: string;
@@ -24,29 +23,55 @@ interface LigneResultat {
   date: string;
 }
 
+export type StoreResultat = 'qcm' | 'exercices';
 export type StatutExercice = 'reussi' | 'a_revoir';
+
+/** Écritures locales, relayées à la synchronisation. */
+export type EvenementProgression =
+  | { type: 'carte'; ligne: LigneCarte }
+  | { type: 'resultat'; store: StoreResultat; ligne: LigneResultat }
+  | { type: 'reinitialisation'; coursId: string };
 
 /**
  * Progression de l'élève, stockée dans IndexedDB sur l'appareil (fonctionne hors ligne).
- * La synchronisation entre appareils (Firestore) viendra par-dessus, sans changer ce contrat.
+ * Une base par compte : deux personnes sur le même appareil ne mélangent pas leur progression.
+ * La synchronisation avec Firestore passe par `ecouter` (écritures) et `tout` / `importer`.
  */
 @Injectable({ providedIn: 'root' })
 export class ProgressionService {
-  private base?: Promise<IDBPDatabase>;
+  private readonly auth = inject(AuthService);
+  private readonly bases = new Map<string, Promise<IDBPDatabase>>();
+  private readonly auditeurs = new Set<(e: EvenementProgression) => void>();
+
+  /** S'abonne aux écritures locales. Renvoie la fonction de désabonnement. */
+  ecouter(fn: (e: EvenementProgression) => void): () => void {
+    this.auditeurs.add(fn);
+    return () => this.auditeurs.delete(fn);
+  }
+
+  private emettre(e: EvenementProgression): void {
+    for (const fn of this.auditeurs) fn(e);
+  }
 
   private ouvrir(): Promise<IDBPDatabase> {
-    this.base ??= openDB(NOM_BASE, 2, {
-      upgrade(db, ancienneVersion) {
-        if (ancienneVersion < 1) {
-          db.createObjectStore('cartes', { keyPath: 'cle' }).createIndex('coursId', 'coursId');
-        }
-        if (ancienneVersion < 2) {
-          db.createObjectStore('qcm', { keyPath: 'cle' }).createIndex('coursId', 'coursId');
-          db.createObjectStore('exercices', { keyPath: 'cle' }).createIndex('coursId', 'coursId');
-        }
-      },
-    });
-    return this.base;
+    const uid = this.auth.uid();
+    const nom = uid ? `revisio-${uid}` : 'revisio';
+    let base = this.bases.get(nom);
+    if (!base) {
+      base = openDB(nom, 2, {
+        upgrade(db, ancienneVersion) {
+          if (ancienneVersion < 1) {
+            db.createObjectStore('cartes', { keyPath: 'cle' }).createIndex('coursId', 'coursId');
+          }
+          if (ancienneVersion < 2) {
+            db.createObjectStore('qcm', { keyPath: 'cle' }).createIndex('coursId', 'coursId');
+            db.createObjectStore('exercices', { keyPath: 'cle' }).createIndex('coursId', 'coursId');
+          }
+        },
+      });
+      this.bases.set(nom, base);
+    }
+    return base;
   }
 
   /** États FSRS de toutes les cartes déjà vues d'un cours, par identifiant de carte. */
@@ -64,6 +89,7 @@ export class ProgressionService {
     const nouvelle = planifier(existante ? deserialiser(existante.carte) : undefined, juste, maintenant);
     const ligne: LigneCarte = { cle, coursId, carteId, carte: serialiser(nouvelle) };
     await db.put('cartes', ligne);
+    this.emettre({ type: 'carte', ligne });
     return nouvelle;
   }
 
@@ -93,16 +119,38 @@ export class ProgressionService {
       const tx = db.transaction(nom, 'readwrite');
       await Promise.all([...cles.map((k) => tx.store.delete(k)), tx.done]);
     }
+    this.emettre({ type: 'reinitialisation', coursId });
   }
 
-  private async resultats(store: 'qcm' | 'exercices', coursId: string): Promise<Map<string, ResultatQcm>> {
+  /** Toute la progression de l'appareil (pour la synchronisation). */
+  async tout(): Promise<{ cartes: LigneCarte[]; resultats: { store: StoreResultat; ligne: LigneResultat }[] }> {
+    const db = await this.ouvrir();
+    const cartes: LigneCarte[] = await db.getAll('cartes');
+    const resultats: { store: StoreResultat; ligne: LigneResultat }[] = [];
+    for (const store of ['qcm', 'exercices'] as const) {
+      const lignes: LigneResultat[] = await db.getAll(store);
+      resultats.push(...lignes.map((ligne) => ({ store, ligne })));
+    }
+    return { cartes, resultats };
+  }
+
+  /** Écrit des lignes venues de Firestore, sans les renvoyer à la synchronisation. */
+  async importer(cartes: LigneCarte[], resultats: { store: StoreResultat; ligne: LigneResultat }[]): Promise<void> {
+    const db = await this.ouvrir();
+    const tx = db.transaction(['cartes', 'qcm', 'exercices'], 'readwrite');
+    for (const c of cartes) tx.objectStore('cartes').put(c);
+    for (const r of resultats) tx.objectStore(r.store).put(r.ligne);
+    await tx.done;
+  }
+
+  private async resultats(store: StoreResultat, coursId: string): Promise<Map<string, ResultatQcm>> {
     const db = await this.ouvrir();
     const lignes: LigneResultat[] = await db.getAllFromIndex(store, 'coursId', coursId);
     return new Map(lignes.map((l) => [l.elementId, { juste: l.juste, date: l.date }]));
   }
 
   private async ecrireResultat(
-    store: 'qcm' | 'exercices',
+    store: StoreResultat,
     coursId: string,
     elementId: string,
     juste: boolean,
@@ -111,5 +159,6 @@ export class ProgressionService {
     const db = await this.ouvrir();
     const ligne: LigneResultat = { cle: `${coursId}/${elementId}`, coursId, elementId, juste, date: maintenant.toISOString() };
     await db.put(store, ligne);
+    this.emettre({ type: 'resultat', store, ligne });
   }
 }

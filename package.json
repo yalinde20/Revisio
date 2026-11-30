@@ -9,7 +9,11 @@
     "test": "ng test",
     "test:ci": "ng test --watch=false --browsers=ChromeHeadlessCI",
     "valider": "node scripts/valider-paquet.mjs",
-    "indexer": "node scripts/indexer.mjs"
+    "indexer": "node scripts/indexer.mjs",
+    "test:rules": "firebase emulators:exec --only firestore --project revisio-test \"node --test firestore-tests/\"",
+    "publier": "node scripts/publier.mjs",
+    "autoriser": "node scripts/autoriser.mjs",
+    "deployer": "ng build && rm -rf dist/revisio/browser/content && firebase deploy --only hosting,firestore:rules"
   },
   "prettier": {
     "printWidth": 100,
@@ -32,6 +36,7 @@
     "@angular/platform-browser": "^20.3.0",
     "@angular/router": "^20.3.0",
     "@angular/service-worker": "^20.3.0",
+    "firebase": "^13.4.0",
     "idb": "^8.0.0",
     "marked": "^18.3.0",
     "markmap-lib": "^0.18.13",
@@ -45,8 +50,10 @@
     "@angular/build": "^20.3.33",
     "@angular/cli": "^20.3.33",
     "@angular/compiler-cli": "^20.3.0",
+    "@firebase/rules-unit-testing": "^6.0.0",
     "@tailwindcss/postcss": "^4.3.3",
     "@types/jasmine": "~5.1.0",
+    "firebase-admin": "^14.5.1",
     "jasmine-core": "~5.9.0",
     "karma": "~6.4.0",
     "karma-chrome-launcher": "~3.2.0",
