@@ -66,13 +66,14 @@ sources.forEach((s, i) => {
 });
 
 const ids = new Map();
+let sansLieu = 0;
 function verifierCommun(x, ou) {
   if (!SLUG.test(x?.id ?? '')) err(`${ou} : id invalide « ${x?.id} »`);
   else if (ids.has(x.id)) err(`${ou} : id « ${x.id} » déjà utilisé par ${ids.get(x.id)}`);
   else ids.set(x.id, ou);
   if (!chaine(x?.source?.fichier)) err(`${ou} : source.fichier manquant`);
   else if (!fichiersConnus.has(x.source.fichier)) err(`${ou} : source « ${x.source.fichier} » absente de sources[]`);
-  else if (!chaine(x.source.lieu)) warn(`${ou} : source.lieu vide (page ou slide à indiquer)`);
+  else if (!chaine(x.source.lieu)) sansLieu++;
   if (x?.origine !== undefined && !ORIGINES.includes(x.origine)) err(`${ou} : origine invalide « ${x.origine} »`);
   if (x?.aVerifier !== undefined && typeof x.aVerifier !== 'boolean') err(`${ou} : aVerifier doit être un booléen`);
 }
@@ -142,6 +143,7 @@ if (nbCartes > 0 && nbVrai + nbFaux > 4) {
   if (part > 0.65 || part < 0.35) warn(`vrai/faux déséquilibré : ${nbVrai} vrais pour ${nbFaux} faux (viser 40 à 60 % de vrais, sinon la réponse se devine)`);
 }
 if (nbCartes === 0 && (p?.qcm ?? []).length === 0 && (p?.exercices ?? []).length === 0) warn('paquet sans carte, sans QCM et sans exercice');
+if (sansLieu > 0) warn(`${sansLieu} éléments sans source.lieu (page ou slide à indiquer)`);
 const aVerifier = [...(p?.cartes ?? []), ...(p?.qcm ?? []), ...(p?.exercices ?? [])].filter((x) => x?.aVerifier).length;
 
 for (const m of avertissements) console.warn(`avertissement : ${m}`);

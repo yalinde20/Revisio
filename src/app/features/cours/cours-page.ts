@@ -4,6 +4,7 @@ import { compter, CompteurCours } from '../../core/engine/seance';
 import { Paquet } from '../../core/models/paquet';
 import { CatalogueService } from '../../core/services/catalogue.service';
 import { ProgressionService } from '../../core/services/progression.service';
+import { rendreMarkdownEnLigne } from '../../core/util/markdown';
 
 @Component({
   selector: 'app-cours-page',
@@ -54,7 +55,7 @@ import { ProgressionService } from '../../core/services/progression.service';
           <h2 class="mb-2 font-semibold">À vérifier avec l'enseignant</h2>
           <ul class="list-disc space-y-1 pl-5 text-sm">
             @for (v of p.pointsAVerifier; track v.texte) {
-              <li>{{ v.texte }}</li>
+              <li [innerHTML]="md(v.texte)"></li>
             }
           </ul>
         </section>
@@ -73,6 +74,7 @@ export class CoursPage implements OnInit {
   private readonly catalogue = inject(CatalogueService);
   private readonly progression = inject(ProgressionService);
 
+  protected readonly md = rendreMarkdownEnLigne;
   protected readonly paquet = signal<Paquet | null>(null);
   protected readonly compteur = signal<CompteurCours | null>(null);
   protected readonly erreur = signal('');
