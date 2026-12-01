@@ -5,6 +5,8 @@ import {
   QuestionAffichee,
   ResultatQcm,
   construireSerie,
+  filtrerParQcm,
+  listerQcm,
   dureeExamenSecondes,
   estJuste,
   formaterDuree,
@@ -50,12 +52,29 @@ interface Copie {
               </p>
             </fieldset>
 
+            @if (listeQcm().length > 1) {
+              <fieldset>
+                <legend class="mb-2 font-semibold">QCM</legend>
+                <div class="flex flex-wrap gap-2">
+                  @for (q of listeQcm(); track q.numero) {
+                    <button type="button" class="btn" [class]="qcmChoisi() === q.numero ? 'btn-primaire' : 'btn-secondaire'" [attr.aria-pressed]="qcmChoisi() === q.numero" (click)="choisirQcm(q.numero)">
+                      QCM {{ q.numero }} ({{ q.nombre }})
+                    </button>
+                  }
+                  <button type="button" class="btn" [class]="qcmChoisi() === null ? 'btn-primaire' : 'btn-secondaire'" [attr.aria-pressed]="qcmChoisi() === null" (click)="choisirQcm(null)">
+                    Tous ({{ paquet()!.qcm.length }})
+                  </button>
+                </div>
+                <p class="mt-2 text-sm text-gray-600 dark:text-gray-400">Chaque QCM reprend les notions du cours avec des questions formulées autrement.</p>
+              </fieldset>
+            }
+
             <fieldset>
               <legend class="mb-2 font-semibold">Nombre de questions</legend>
               <div class="flex flex-wrap gap-2">
                 @for (n of choixNombre(); track n) {
                   <button type="button" class="btn" [class]="nombre() === n ? 'btn-primaire' : 'btn-secondaire'" [attr.aria-pressed]="nombre() === n" (click)="nombre.set(n)">
-                    {{ n === 0 ? 'Toutes (' + paquet()!.qcm.length + ')' : n }}
+                    {{ n === 0 ? 'Toutes (' + questionsChoisies().length + ')' : n }}
                   </button>
                 }
               </div>
@@ -68,7 +87,7 @@ interface Copie {
               </label>
             }
 
-            <button type="button" class="btn btn-primaire w-full" [disabled]="paquet()!.qcm.length === 0" (click)="demarrer()">Commencer</button>
+            <button type="button" class="btn btn-primaire w-full" [disabled]="questionsChoisies().length === 0" (click)="demarrer()">Commencer</button>
           </section>
         }
 
@@ -187,6 +206,8 @@ export class QcmPage implements OnInit {
   protected readonly mode = signal<ModeQcm>('entrainement');
   protected readonly nombre = signal(0);
   protected readonly erreursSeulement = signal(false);
+  /** QCM choisi (numéro) ; null = tous les QCM. Par défaut le premier. */
+  protected readonly qcmChoisi = signal<number | null>(1);
 
   protected readonly serie = signal<QuestionAffichee[]>([]);
   protected readonly position = signal(0);
@@ -204,8 +225,10 @@ export class QcmPage implements OnInit {
     this.copies().length === 0 ? 0 : Math.round((100 * this.nbJustes()) / this.copies().length),
   );
   protected readonly dureeRestante = computed(() => formaterDuree(this.restant()));
+  protected readonly listeQcm = computed(() => listerQcm(this.paquet()?.qcm ?? []));
+  protected readonly questionsChoisies = computed(() => filtrerParQcm(this.paquet()?.qcm ?? [], this.qcmChoisi()));
   protected readonly choixNombre = computed(() => {
-    const total = this.paquet()?.qcm.length ?? 0;
+    const total = this.questionsChoisies().length;
     return [...[5, 10, 20].filter((n) => n < total), 0];
   });
 
@@ -218,6 +241,8 @@ export class QcmPage implements OnInit {
       const p = await this.catalogue.paquet(this.coursId);
       this.paquet.set(p);
       this.resultats.set(await this.progression.resultatsQcm(p.id));
+      const liste = listerQcm(p.qcm);
+      this.qcmChoisi.set(liste.length > 1 ? liste[0].numero : null);
       this.phase.set('preparation');
     } catch {
       this.erreur.set("Ce cours est introuvable ou n'a pas pu être chargé.");
@@ -227,7 +252,7 @@ export class QcmPage implements OnInit {
   protected demarrer(): void {
     const p = this.paquet();
     if (!p) return;
-    const serie = construireSerie(p.qcm, this.resultats(), {
+    const serie = construireSerie(this.questionsChoisies(), this.resultats(), {
       nombre: this.nombre() === 0 ? undefined : this.nombre(),
       erreursSeulement: this.erreursSeulement(),
     });
@@ -239,6 +264,11 @@ export class QcmPage implements OnInit {
     this.reinitialiserQuestion();
     this.phase.set('question');
     if (this.mode() === 'examen') this.lancerMinuteur(dureeExamenSecondes(serie));
+  }
+
+  protected choisirQcm(numero: number | null): void {
+    this.qcmChoisi.set(numero);
+    this.nombre.set(0);
   }
 
   protected basculer(index: number): void {

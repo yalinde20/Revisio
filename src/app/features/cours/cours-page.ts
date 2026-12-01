@@ -1,5 +1,6 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
+import { listerQcm } from '../../core/engine/qcm';
 import { compter, CompteurCours } from '../../core/engine/seance';
 import { Paquet } from '../../core/models/paquet';
 import { CatalogueService } from '../../core/services/catalogue.service';
@@ -39,7 +40,7 @@ import { rendreMarkdownEnLigne } from '../../core/util/markdown';
       <nav class="mb-4 grid gap-3" aria-label="Méthodes de révision">
         <a [routerLink]="['/cours', p.id, 'qcm']" class="carte flex items-center justify-between transition hover:border-indigo-400" [class.pointer-events-none]="p.qcm.length === 0" [class.opacity-50]="p.qcm.length === 0">
           <span class="font-semibold">QCM, entraînement ou examen chronométré</span>
-          <span class="text-sm text-gray-600 dark:text-gray-400">{{ p.qcm.length }}</span>
+          <span class="text-sm text-gray-600 dark:text-gray-400">{{ libelleQcm(p) }}</span>
         </a>
         <a [routerLink]="['/cours', p.id, 'exercices']" class="carte flex items-center justify-between transition hover:border-indigo-400" [class.pointer-events-none]="p.exercices.length === 0" [class.opacity-50]="p.exercices.length === 0">
           <span class="font-semibold">Exercices avec correction</span>
@@ -91,6 +92,11 @@ export class CoursPage implements OnInit {
 
   private async recharger(p: Paquet): Promise<void> {
     this.compteur.set(compter(p.cartes, await this.progression.etats(p.id), new Date()));
+  }
+
+  protected libelleQcm(p: Paquet): string {
+    const n = listerQcm(p.qcm).length;
+    return n > 1 ? `${n} QCM, ${p.qcm.length} questions` : `${p.qcm.length}`;
   }
 
   protected async reinitialiser(p: Paquet): Promise<void> {

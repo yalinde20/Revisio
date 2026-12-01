@@ -63,3 +63,20 @@ export function formaterDuree(secondes: number): string {
   const s = Math.max(0, Math.round(secondes));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
+
+export interface InfoQcm {
+  numero: number;
+  nombre: number;
+}
+
+/** QCM (séries de questions) d'un cours : un numéro et un nombre de questions par QCM, triés. */
+export function listerQcm(qcms: readonly Qcm[]): InfoQcm[] {
+  const comptes = new Map<number, number>();
+  for (const q of qcms) comptes.set(q.serie ?? 1, (comptes.get(q.serie ?? 1) ?? 0) + 1);
+  return [...comptes].map(([numero, nombre]) => ({ numero, nombre })).sort((a, b) => a.numero - b.numero);
+}
+
+/** Questions d'un QCM donné, ou toutes si `numero` est null. */
+export function filtrerParQcm(qcms: readonly Qcm[], numero: number | null): Qcm[] {
+  return numero === null ? [...qcms] : qcms.filter((q) => (q.serie ?? 1) === numero);
+}

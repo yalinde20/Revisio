@@ -58,3 +58,23 @@ describe('durée', () => {
     expect(formaterDuree(-3)).toBe('0:00');
   });
 });
+
+describe('QCM par série', () => {
+  const q = (id: string, serie?: number): Qcm => ({ ...qcm(id, [true, false, false]), serie });
+  const tous = [q('a', 1), q('b', 1), q('c', 2), q('d', 3), q('e')];
+
+  it('liste les QCM avec leur nombre de questions (sans numéro = QCM 1)', async () => {
+    const { listerQcm } = await import('./qcm');
+    expect(listerQcm(tous)).toEqual([
+      { numero: 1, nombre: 3 },
+      { numero: 2, nombre: 1 },
+      { numero: 3, nombre: 1 },
+    ]);
+  });
+  it("filtre les questions d'un QCM, ou renvoie tout avec null", async () => {
+    const { filtrerParQcm } = await import('./qcm');
+    expect(filtrerParQcm(tous, 2).map((x) => x.id)).toEqual(['c']);
+    expect(filtrerParQcm(tous, 1).map((x) => x.id)).toEqual(['a', 'b', 'e']);
+    expect(filtrerParQcm(tous, null).length).toBe(5);
+  });
+});

@@ -41,6 +41,8 @@ export interface OptionQcm {
 }
 
 export interface Qcm extends ElementBase {
+  /** Numéro du QCM (1, 2, 3...) auquel appartient la question. Absent : QCM 1. */
+  serie?: number;
   enonce: string;
   options: OptionQcm[];
   difficulte: 1 | 2 | 3;

@@ -84,6 +84,7 @@
       "additionalProperties": false,
       "properties": {
         "id": { "$ref": "#/$defs/slug" },
+        "serie": { "type": "integer", "minimum": 1, "description": "Numéro du QCM (1, 2, 3...) auquel appartient la question. Un cours en propose au moins 3, aux formulations différentes. Absent : QCM 1" },
         "enonce": { "type": "string", "minLength": 1 },
         "options": {
           "type": "array",

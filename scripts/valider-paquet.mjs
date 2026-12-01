@@ -33,7 +33,7 @@ const SRC_TYPES = ['pdf', 'docx', 'md', 'txt', 'image', 'autre'];
 const CLES = {
   racine: ['schemaVersion', 'id', 'matiere', 'titre', 'description', 'genereLe', 'sources', 'cartes', 'qcm', 'exercices', 'fiche', 'carteMentale', 'pointsAVerifier'],
   carte: ['id', 'type', 'enonce', 'vrai', 'reponses', 'explication', 'tags', 'source', 'aVerifier', 'origine'],
-  qcm: ['id', 'enonce', 'options', 'difficulte', 'tags', 'source', 'aVerifier', 'origine'],
+  qcm: ['id', 'serie', 'enonce', 'options', 'difficulte', 'tags', 'source', 'aVerifier', 'origine'],
   exercice: ['id', 'type', 'titre', 'enonce', 'donnees', 'lignes', 'distracteurs', 'indices', 'correction', 'difficulte', 'tags', 'source', 'aVerifier', 'origine'],
   option: ['texte', 'correcte', 'explication'],
 };
@@ -105,6 +105,7 @@ let nbFaux = 0;
   cles(q, CLES.qcm, ou);
   verifierCommun(q, ou);
   if (!chaine(q.enonce)) err(`${ou} : enonce vide`);
+  if (q.serie !== undefined && !(Number.isInteger(q.serie) && q.serie >= 1)) err(`${ou} : serie doit être un entier à partir de 1`);
   if (![1, 2, 3].includes(q.difficulte)) err(`${ou} : difficulte doit valoir 1, 2 ou 3`);
   const o = q.options;
   if (!Array.isArray(o) || o.length < 3 || o.length > 6) return err(`${ou} : entre 3 et 6 options`);
@@ -120,6 +121,20 @@ let nbFaux = 0;
   const textes = o.map((x) => x.texte?.trim().toLowerCase());
   if (new Set(textes).size !== textes.length) err(`${ou} : deux options identiques`);
 });
+
+// QCM : plusieurs séries (QCM 1, 2, 3...), aux formulations différentes
+const seriesQcm = new Map();
+const enoncesQcm = new Map();
+for (const q of p?.qcm ?? []) {
+  const n = q?.serie ?? 1;
+  seriesQcm.set(n, (seriesQcm.get(n) ?? 0) + 1);
+  const cle = String(q?.enonce ?? '').toLowerCase().replace(/\s+/g, ' ').trim();
+  if (cle) enoncesQcm.set(cle, (enoncesQcm.get(cle) ?? 0) + 1);
+}
+if ((p?.qcm ?? []).length > 0 && seriesQcm.size < 3) warn(`${seriesQcm.size} série(s) de QCM : en prévoir au moins 3 (champ serie, formulations différentes d'une série à l'autre)`);
+for (const [n, nb] of seriesQcm) if (nb < 8) warn(`QCM ${n} : seulement ${nb} questions (viser 8 ou plus)`);
+const doublonsQcm = [...enoncesQcm.values()].filter((nb) => nb > 1).length;
+if (doublonsQcm > 0) warn(`${doublonsQcm} énoncé(s) de QCM identiques : reformuler la question d'une série à l'autre`);
 
 // Exercices
 (p?.exercices ?? []).forEach((e, i) => {
@@ -152,7 +167,7 @@ for (const m of avertissements) console.warn(`avertissement : ${m}`);
 for (const m of erreurs) console.error(`erreur : ${m}`);
 console.log(
   `${erreurs.length === 0 ? 'OK' : 'ÉCHEC'} : ${nbCartes} cartes (${nbVrai} vrai, ${nbFaux} faux), ` +
-    `${(p?.qcm ?? []).length} QCM, ${(p?.exercices ?? []).length} exercices, ${aVerifier} éléments à vérifier, ` +
+    `${(p?.qcm ?? []).length} QCM en ${seriesQcm.size} série(s), ${(p?.exercices ?? []).length} exercices, ${aVerifier} éléments à vérifier, ` +
     `${(p?.pointsAVerifier ?? []).length} points à vérifier avec l'enseignant`
 );
 process.exit(erreurs.length === 0 ? 0 : 1);
