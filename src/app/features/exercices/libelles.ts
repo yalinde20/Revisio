@@ -7,4 +7,5 @@ export const LIBELLES_TYPE_EXERCICE: Record<TypeExercice, string> = {
   parsons: 'Remettre dans l\'ordre',
   debogage: 'Trouver l\'erreur',
   calcul: 'Calcul',
+  tableaux: 'Tableaux à compléter',
 };

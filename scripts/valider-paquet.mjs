@@ -27,14 +27,14 @@ const warn = (m) => avertissements.push(m);
 
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const ORIGINES = ['cours', 'notes_perso', 'bonus'];
-const EXO_TYPES = ['question', 'prediction', 'requete', 'parsons', 'debogage', 'calcul'];
+const EXO_TYPES = ['question', 'prediction', 'requete', 'parsons', 'debogage', 'calcul', 'tableaux'];
 const SRC_TYPES = ['pdf', 'docx', 'md', 'txt', 'image', 'autre'];
 
 const CLES = {
   racine: ['schemaVersion', 'id', 'matiere', 'titre', 'description', 'genereLe', 'sources', 'cartes', 'qcm', 'exercices', 'fiche', 'carteMentale', 'pointsAVerifier'],
   carte: ['id', 'type', 'enonce', 'vrai', 'reponses', 'explication', 'tags', 'source', 'aVerifier', 'origine'],
   qcm: ['id', 'serie', 'enonce', 'options', 'difficulte', 'tags', 'source', 'aVerifier', 'origine'],
-  exercice: ['id', 'type', 'titre', 'enonce', 'donnees', 'lignes', 'distracteurs', 'indices', 'correction', 'difficulte', 'tags', 'source', 'aVerifier', 'origine'],
+  exercice: ['id', 'type', 'titre', 'section', 'enonce', 'donnees', 'lignes', 'distracteurs', 'etapes', 'indices', 'correction', 'difficulte', 'tags', 'source', 'aVerifier', 'origine'],
   option: ['texte', 'correcte', 'explication'],
 };
 
@@ -136,6 +136,38 @@ for (const [n, nb] of seriesQcm) if (nb < 8) warn(`QCM ${n} : seulement ${nb} qu
 const doublonsQcm = [...enoncesQcm.values()].filter((nb) => nb > 1).length;
 if (doublonsQcm > 0) warn(`${doublonsQcm} énoncé(s) de QCM identiques : reformuler la question d'une série à l'autre`);
 
+// Exercices de type tableaux : grilles cohérentes, solutions présentes
+function verifierEtapes(etapes, ou) {
+  if (!Array.isArray(etapes) || etapes.length === 0) return err(`${ou} : tableaux demande au moins une étape (etapes)`);
+  etapes.forEach((et, n) => {
+    const eo = `${ou}.etapes[${n}]`;
+    cles(et ?? {}, ['consigne', 'tableaux', 'champs', 'explication'], eo);
+    if (!chaine(et?.consigne)) err(`${eo} : consigne vide`);
+    if (!(et?.tableaux?.length > 0) && !(et?.champs?.length > 0)) err(`${eo} : au moins un tableau ou un champ`);
+    (et?.tableaux ?? []).forEach((g, k) => {
+      const go = `${eo}.tableaux[${k}]`;
+      cles(g ?? {}, ['titre', 'lignes', 'colonnes', 'attendu', 'fixes', 'tolerance'], go);
+      if (!Array.isArray(g?.lignes) || !Array.isArray(g?.colonnes) || !Array.isArray(g?.attendu)) return err(`${go} : lignes, colonnes et attendu requis`);
+      if (g.attendu.length !== g.lignes.length) err(`${go} : attendu a ${g.attendu.length} lignes pour ${g.lignes.length} en-têtes`);
+      g.attendu.forEach((l, i) => {
+        if (!Array.isArray(l) || l.length !== g.colonnes.length) err(`${go} : la ligne ${i} d'attendu doit avoir ${g.colonnes.length} cases`);
+        else l.forEach((v, j) => { if (v !== null && !chaine(v)) err(`${go} : attendu[${i}][${j}] doit être un texte non vide ou null`); });
+      });
+      if (g.tolerance !== undefined && !(typeof g.tolerance === 'number' && g.tolerance >= 0)) err(`${go} : tolerance doit être un nombre positif ou nul`);
+      if (g.fixes !== undefined) {
+        if (!Array.isArray(g.fixes) || g.fixes.length !== g.lignes.length || g.fixes.some((l) => !Array.isArray(l) || l.length !== g.colonnes.length)) err(`${go} : fixes doit avoir la même forme que attendu`);
+        else g.fixes.forEach((l, i) => l.forEach((f, j) => { if (f && g.attendu[i]?.[j] === null) err(`${go} : fixes[${i}][${j}] vrai sur une case grisée`); }));
+      }
+    });
+    (et?.champs ?? []).forEach((c, k) => {
+      const co = `${eo}.champs[${k}]`;
+      cles(c ?? {}, ['etiquette', 'reponses', 'tolerance'], co);
+      if (!chaine(c?.etiquette)) err(`${co} : etiquette vide`);
+      if (!Array.isArray(c?.reponses) || c.reponses.length === 0 || !c.reponses.every(chaine)) err(`${co} : reponses (liste non vide) requis`);
+    });
+  });
+}
+
 // Exercices
 (p?.exercices ?? []).forEach((e, i) => {
   const ou = `exercices[${i}]`;
@@ -144,8 +176,11 @@ if (doublonsQcm > 0) warn(`${doublonsQcm} énoncé(s) de QCM identiques : reform
   if (!EXO_TYPES.includes(e.type)) err(`${ou} : type invalide « ${e.type} »`);
   for (const k of ['titre', 'enonce', 'correction']) if (!chaine(e[k])) err(`${ou} : ${k} vide`);
   if (![1, 2, 3].includes(e.difficulte)) err(`${ou} : difficulte doit valoir 1, 2 ou 3`);
+  if (e.section !== undefined && !chaine(e.section)) err(`${ou} : section doit être un texte non vide`);
   if (e.type === 'parsons' && (!Array.isArray(e.lignes) || e.lignes.length < 2)) err(`${ou} : parsons demande au moins 2 lignes`);
   if (e.type !== 'parsons' && ('lignes' in e || 'distracteurs' in e)) err(`${ou} : lignes et distracteurs réservés au type parsons`);
+  if (e.type === 'tableaux') verifierEtapes(e.etapes, ou);
+  else if ('etapes' in e) err(`${ou} : etapes réservé au type tableaux`);
 });
 
 // Points à vérifier

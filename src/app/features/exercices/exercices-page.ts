@@ -1,6 +1,6 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { Paquet } from '../../core/models/paquet';
+import { Exercice, Paquet } from '../../core/models/paquet';
 import { CatalogueService } from '../../core/services/catalogue.service';
 import { ProgressionService, StatutExercice } from '../../core/services/progression.service';
 import { LIBELLES_TYPE_EXERCICE } from './libelles';
@@ -18,8 +18,12 @@ import { LIBELLES_TYPE_EXERCICE } from './libelles';
       @if (p.exercices.length === 0) {
         <p class="carte">Aucun exercice dans ce cours.</p>
       } @else {
+        @for (g of groupes(); track g.titre) {
+        @if (g.titre) {
+          <h2 class="mb-2 mt-6 text-lg font-bold text-indigo-800 dark:text-indigo-200">{{ g.titre }} <span class="text-sm font-normal text-gray-500">({{ g.exercices.length }})</span></h2>
+        }
         <ul class="space-y-3">
-          @for (e of p.exercices; track e.id) {
+          @for (e of g.exercices; track e.id) {
             <li>
               <a [routerLink]="['/cours', p.id, 'exercices', e.id]" class="carte flex items-center justify-between gap-3 transition hover:border-indigo-400">
                 <span class="min-w-0">
@@ -40,6 +44,7 @@ import { LIBELLES_TYPE_EXERCICE } from './libelles';
             </li>
           }
         </ul>
+        }
       }
     } @else {
       <p class="text-gray-500">Chargement…</p>
@@ -56,6 +61,17 @@ export class ExercicesPage implements OnInit {
   protected readonly paquet = signal<Paquet | null>(null);
   protected readonly statuts = signal<Map<string, StatutExercice>>(new Map());
   protected readonly erreur = signal('');
+  /** Exercices regroupés par section, dans l'ordre d'apparition ; sans section, un seul groupe sans titre. */
+  protected readonly groupes = computed(() => {
+    const groupes: { titre: string; exercices: Exercice[] }[] = [];
+    for (const e of this.paquet()?.exercices ?? []) {
+      const titre = e.section ?? '';
+      let g = groupes.find((x) => x.titre === titre);
+      if (!g) groupes.push((g = { titre, exercices: [] }));
+      g.exercices.push(e);
+    }
+    return groupes;
+  });
 
   async ngOnInit(): Promise<void> {
     try {

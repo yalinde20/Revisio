@@ -2,6 +2,7 @@ import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { LigneParsons, preparerParsons, verifierParsons } from '../../core/engine/parsons';
 import { Exercice, Paquet } from '../../core/models/paquet';
+import { ResultatEtape, Saisies, cleCase, cleChamp, saisiesInitiales, solutionEtape, verifierEtape } from '../../core/engine/tableaux';
 import { CatalogueService } from '../../core/services/catalogue.service';
 import { ProgressionService } from '../../core/services/progression.service';
 import { rendreMarkdown } from '../../core/util/markdown';
@@ -87,6 +88,97 @@ import { LIBELLES_TYPE_EXERCICE } from './libelles';
             </div>
           }
         </section>
+      } @else if (e.type === 'tableaux' && e.etapes) {
+        @for (et of e.etapes.slice(0, etape() + 1); track $index; let n = $index) {
+          <section class="carte mb-4">
+            <h2 class="mb-2 font-semibold">Étape {{ n + 1 }} sur {{ e.etapes.length }}</h2>
+            <div class="markdown mb-3" [innerHTML]="html(et.consigne)"></div>
+            @for (g of et.tableaux ?? []; track $index; let gi = $index) {
+              <div class="mb-4 overflow-x-auto">
+                @if (g.titre) {
+                  <p class="mb-1 text-sm font-medium">{{ g.titre }}</p>
+                }
+                <table class="border-collapse text-center font-mono text-sm">
+                  <thead>
+                    <tr>
+                      <th></th>
+                      @for (c of g.colonnes; track $index) {
+                        <th class="px-1 pb-1 font-semibold">{{ c }}</th>
+                      }
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (l of g.lignes; track $index; let i = $index) {
+                      <tr>
+                        <th class="pr-2 text-right font-semibold">{{ l }}</th>
+                        @for (c of g.colonnes; track $index; let j = $index) {
+                          <td class="p-0.5">
+                            @if (g.attendu[i][j] === null) {
+                              <div class="h-9 w-10 sm:w-12 rounded bg-gray-200 dark:bg-gray-800" aria-hidden="true"></div>
+                            } @else if (g.fixes?.[i]?.[j]) {
+                              <div class="flex h-9 w-10 sm:w-12 items-center justify-center rounded bg-gray-100 dark:bg-gray-800">{{ g.attendu[i][j] }}</div>
+                            } @else {
+                              <input
+                                type="text"
+                                autocomplete="off"
+                                autocapitalize="off"
+                                spellcheck="false"
+                                class="h-9 w-10 sm:w-12 rounded border text-center"
+                                [class]="classeSaisie(n, cle(gi, i, j))"
+                                [value]="saisie(n, cle(gi, i, j))"
+                                [disabled]="n < etape() || etapeValidee(n)"
+                                (input)="saisir(n, cle(gi, i, j), $any($event.target).value)"
+                                [attr.aria-label]="(g.titre ?? 'Tableau') + ', ligne ' + l + ', colonne ' + c"
+                              />
+                            }
+                          </td>
+                        }
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            }
+            @for (ch of et.champs ?? []; track $index; let k = $index) {
+              <label class="mb-2 flex flex-wrap items-center gap-2">
+                <span class="text-sm font-medium">{{ ch.etiquette }}</span>
+                <input
+                  type="text"
+                  autocomplete="off"
+                  autocapitalize="off"
+                  spellcheck="false"
+                  class="h-9 w-32 rounded border px-2 text-center font-mono text-sm"
+                  [class]="classeSaisie(n, champ(k))"
+                  [value]="saisie(n, champ(k))"
+                  [disabled]="n < etape() || etapeValidee(n)"
+                  (input)="saisir(n, champ(k), $any($event.target).value)"
+                />
+              </label>
+            }
+            @if (n === etape()) {
+              @if (retours()[n]; as r) {
+                @if (r.reussi) {
+                  <p class="mb-3 rounded-xl bg-green-100 p-3 font-semibold text-green-900 dark:bg-green-900/40 dark:text-green-200" role="status">Tout est juste.</p>
+                } @else {
+                  <p class="mb-3 rounded-xl bg-red-100 p-3 font-semibold text-red-900 dark:bg-red-900/40 dark:text-red-200" role="status">{{ nbFausses(n) }} case(s) à corriger, en rouge. Corrige puis revérifie.</p>
+                }
+              }
+              @if (et.explication && etapeValidee(n)) {
+                <div class="markdown mb-3" [innerHTML]="html(et.explication)"></div>
+              }
+              @if (etapeValidee(n)) {
+                <button type="button" class="btn btn-primaire w-full" (click)="suivante(e.etapes.length)">
+                  {{ n === e.etapes.length - 1 ? 'Terminer' : 'Étape suivante' }}
+                </button>
+              } @else {
+                <div class="grid grid-cols-2 gap-3">
+                  <button type="button" class="btn btn-secondaire" (click)="voirSolution(n)">Voir la solution</button>
+                  <button type="button" class="btn btn-primaire" (click)="verifierCourante(n)">Vérifier</button>
+                </div>
+              }
+            }
+          </section>
+        }
       } @else {
         <section class="carte mb-4">
           <label class="mb-2 block font-semibold" for="reponse">Ta réponse</label>
@@ -100,7 +192,7 @@ import { LIBELLES_TYPE_EXERCICE } from './libelles';
         </section>
       }
 
-      @if (!correctionVisible()) {
+      @if (!correctionVisible() && e.type !== 'tableaux') {
         <button
           type="button"
           class="btn btn-primaire w-full"
@@ -112,9 +204,12 @@ import { LIBELLES_TYPE_EXERCICE } from './libelles';
         @if (e.type !== 'parsons' && brouillon().trim() === '') {
           <p class="mt-2 text-center text-sm text-gray-500">Écris d'abord ta réponse.</p>
         }
-      } @else {
+      } @else if (correctionVisible()) {
         <section class="carte mb-4">
           <h2 class="mb-2 font-semibold">Correction</h2>
+          @if (e.type === 'tableaux' && e.etapes) {
+            <p class="mb-3 text-sm">Étapes réussies du premier coup : <strong>{{ e.etapes.length - ratees().size }} sur {{ e.etapes.length }}</strong>.</p>
+          }
           @if (e.type === 'parsons' && e.lignes) {
             <ol class="mb-3 list-decimal space-y-1 pl-6 font-mono text-sm">
               @for (l of e.lignes; track $index) {
@@ -156,6 +251,15 @@ export class ExercicePage implements OnInit {
   protected readonly brouillon = signal('');
   protected readonly correctionVisible = signal(false);
 
+  // Exercices « tableaux » : étape courante, saisies par étape, résultats de la dernière vérification
+  protected readonly etape = signal(0);
+  private readonly saisies = signal<Record<number, Saisies>>({});
+  protected readonly retours = signal<Record<number, ResultatEtape | undefined>>({});
+  protected readonly validees = signal<ReadonlySet<number>>(new Set());
+  protected readonly ratees = signal<ReadonlySet<number>>(new Set());
+  protected readonly cle = cleCase;
+  protected readonly champ = cleChamp;
+
   protected readonly disponibles = signal<LigneParsons[]>([]);
   protected readonly choisies = signal<LigneParsons[]>([]);
   protected readonly verification = signal<{ positions: boolean[]; reussi: boolean } | null>(null);
@@ -171,6 +275,9 @@ export class ExercicePage implements OnInit {
       if (!e) throw new Error('exercice introuvable');
       this.exercice.set(e);
       if (e.type === 'parsons' && e.lignes) this.disponibles.set(preparerParsons(e.lignes, e.distracteurs));
+      if (e.type === 'tableaux' && e.etapes) {
+        this.saisies.set(Object.fromEntries(e.etapes.map((et, n) => [n, saisiesInitiales(et)])));
+      }
     } catch {
       this.erreur.set("Cet exercice est introuvable ou n'a pas pu être chargé.");
     }
@@ -197,6 +304,59 @@ export class ExercicePage implements OnInit {
   protected recommencerParsons(): void {
     this.verification.set(null);
     this.choisies.set([]);
+  }
+
+
+  protected saisie(n: number, cle: string): string {
+    return this.saisies()[n]?.[cle] ?? '';
+  }
+
+  protected saisir(n: number, cle: string, valeur: string): void {
+    this.saisies.update((s) => ({ ...s, [n]: { ...s[n], [cle]: valeur } }));
+    // Effacer la couleur de la seule case modifiée
+    this.retours.update((r) => {
+      const courant = r[n];
+      if (!courant || !(cle in courant.resultats)) return r;
+      const { [cle]: _retiree, ...reste } = courant.resultats;
+      return { ...r, [n]: { resultats: reste, reussi: false } };
+    });
+  }
+
+  protected etapeValidee(n: number): boolean {
+    return this.validees().has(n);
+  }
+
+  protected classeSaisie(n: number, cle: string): string {
+    const ok = this.retours()[n]?.resultats[cle];
+    if (ok === undefined) return 'border-gray-300 bg-white dark:border-gray-700 dark:bg-gray-950';
+    return ok ? 'border-green-500 bg-green-100 dark:bg-green-900/40' : 'border-red-500 bg-red-100 dark:bg-red-900/40';
+  }
+
+  protected nbFausses(n: number): number {
+    return Object.values(this.retours()[n]?.resultats ?? {}).filter((ok) => !ok).length;
+  }
+
+  protected verifierCourante(n: number): void {
+    const et = this.exercice()?.etapes?.[n];
+    if (!et) return;
+    const r = verifierEtape(et, this.saisies()[n] ?? {});
+    this.retours.update((x) => ({ ...x, [n]: r }));
+    if (r.reussi) this.validees.update((v) => new Set(v).add(n));
+    else this.ratees.update((v) => new Set(v).add(n));
+  }
+
+  protected voirSolution(n: number): void {
+    const et = this.exercice()?.etapes?.[n];
+    if (!et) return;
+    this.saisies.update((s) => ({ ...s, [n]: solutionEtape(et) }));
+    this.retours.update((x) => ({ ...x, [n]: verifierEtape(et, solutionEtape(et)) }));
+    this.validees.update((v) => new Set(v).add(n));
+    this.ratees.update((v) => new Set(v).add(n));
+  }
+
+  protected suivante(total: number): void {
+    if (this.etape() >= total - 1) this.correctionVisible.set(true);
+    else this.etape.update((n) => n + 1);
   }
 
   protected classeLigne(i: number): string {

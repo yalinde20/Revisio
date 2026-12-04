@@ -48,15 +48,49 @@ export interface Qcm extends ElementBase {
   difficulte: 1 | 2 | 3;
 }
 
-export type TypeExercice = 'question' | 'prediction' | 'requete' | 'parsons' | 'debogage' | 'calcul';
+export type TypeExercice = 'question' | 'prediction' | 'requete' | 'parsons' | 'debogage' | 'calcul' | 'tableaux';
+
+/** Grille à compléter. `attendu[i][j]` : bonne valeur ; `null` : case grisée (diagonale, ligne ou colonne supprimée). */
+export interface GrilleTableau {
+  titre?: string;
+  lignes: string[];
+  colonnes: string[];
+  attendu: (string | null)[][];
+  /** `fixes[i][j]` à vrai : la valeur est donnée (affichée, non modifiable). */
+  fixes?: boolean[][];
+  /** Écart absolu toléré sur les cases numériques (arrondis). */
+  tolerance?: number;
+}
+
+/** Champ de saisie isolé d'une étape (borne, regret maximal, arc choisi...). */
+export interface ChampTableau {
+  etiquette: string;
+  /** Réponses acceptées, la première est celle affichée dans la solution. */
+  reponses: string[];
+  /** Écart absolu toléré pour une réponse numérique. */
+  tolerance?: number;
+}
+
+export interface EtapeTableaux {
+  /** Consigne de l'étape, en Markdown. */
+  consigne: string;
+  tableaux?: GrilleTableau[];
+  champs?: ChampTableau[];
+  /** Explication affichée une fois l'étape vérifiée, en Markdown. */
+  explication?: string;
+}
 
 export interface Exercice extends ElementBase {
   type: TypeExercice;
   titre: string;
+  /** Section d'affichage dans la liste (ex. « Théorie · Questions de cours »). */
+  section?: string;
   enonce: string;
   donnees?: string;
   lignes?: string[];
   distracteurs?: string[];
+  /** Type `tableaux` uniquement : étapes à compléter dans l'ordre. */
+  etapes?: EtapeTableaux[];
   indices?: string[];
   correction: string;
   difficulte: 1 | 2 | 3;

@@ -114,12 +114,14 @@
       "additionalProperties": false,
       "properties": {
         "id": { "$ref": "#/$defs/slug" },
-        "type": { "enum": ["question", "prediction", "requete", "parsons", "debogage", "calcul"] },
+        "type": { "enum": ["question", "prediction", "requete", "parsons", "debogage", "calcul", "tableaux"] },
         "titre": { "type": "string", "minLength": 1 },
+        "section": { "type": "string", "minLength": 1, "description": "Section d'affichage dans la liste des exercices, ex. « Théorie · Questions de cours » ou « Pratique MongoDB · TP2 Requêtes ». Les sections s'affichent dans l'ordre d'apparition des exercices" },
         "enonce": { "type": "string", "minLength": 1, "description": "Markdown, blocs de code autorisés" },
         "donnees": { "type": "string", "description": "Jeu de données ou code fourni, en Markdown" },
         "lignes": { "type": "array", "minItems": 2, "items": { "type": "string" }, "description": "parsons uniquement : lignes de la solution dans le bon ordre" },
         "distracteurs": { "type": "array", "items": { "type": "string" }, "description": "parsons uniquement : lignes fausses à écarter" },
+        "etapes": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/etapeTableaux" }, "description": "tableaux uniquement : étapes à compléter dans l'ordre (grilles de cases et champs de saisie vérifiés par l'app)" },
         "indices": { "type": "array", "items": { "type": "string" } },
         "correction": { "type": "string", "minLength": 1, "description": "Correction détaillée en Markdown" },
         "difficulte": { "enum": [1, 2, 3] },
@@ -129,8 +131,44 @@
         "origine": { "enum": ["cours", "notes_perso", "bonus"] }
       },
       "allOf": [
-        { "if": { "properties": { "type": { "const": "parsons" } } }, "then": { "required": ["lignes"] } }
+        { "if": { "properties": { "type": { "const": "parsons" } } }, "then": { "required": ["lignes"] } },
+        { "if": { "properties": { "type": { "const": "tableaux" } } }, "then": { "required": ["etapes"] }, "else": { "not": { "required": ["etapes"] } } }
       ]
+    },
+    "etapeTableaux": {
+      "type": "object",
+      "required": ["consigne"],
+      "additionalProperties": false,
+      "properties": {
+        "consigne": { "type": "string", "minLength": 1, "description": "Consigne de l'étape, en Markdown" },
+        "tableaux": { "type": "array", "items": { "$ref": "#/$defs/grille" } },
+        "champs": { "type": "array", "items": { "$ref": "#/$defs/champ" } },
+        "explication": { "type": "string", "description": "Affichée une fois l'étape réussie ou la solution montrée, en Markdown" }
+      },
+      "anyOf": [{ "required": ["tableaux"] }, { "required": ["champs"] }]
+    },
+    "grille": {
+      "type": "object",
+      "required": ["lignes", "colonnes", "attendu"],
+      "additionalProperties": false,
+      "properties": {
+        "titre": { "type": "string" },
+        "lignes": { "type": "array", "minItems": 1, "items": { "type": "string" }, "description": "En-têtes de lignes" },
+        "colonnes": { "type": "array", "minItems": 1, "items": { "type": "string" }, "description": "En-têtes de colonnes" },
+        "attendu": { "type": "array", "items": { "type": "array", "items": { "type": ["string", "null"] } }, "description": "attendu[i][j] : bonne valeur (texte, « inf » pour l'infini), null pour une case grisée" },
+        "fixes": { "type": "array", "items": { "type": "array", "items": { "type": "boolean" } }, "description": "fixes[i][j] à true : valeur donnée dans l'énoncé, non modifiable" },
+        "tolerance": { "type": "number", "minimum": 0, "description": "Écart absolu toléré sur les cases numériques (arrondis)" }
+      }
+    },
+    "champ": {
+      "type": "object",
+      "required": ["etiquette", "reponses"],
+      "additionalProperties": false,
+      "properties": {
+        "etiquette": { "type": "string", "minLength": 1 },
+        "reponses": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 }, "description": "Réponses acceptées, la première est affichée dans la solution" },
+        "tolerance": { "type": "number", "minimum": 0, "description": "Écart absolu toléré pour une réponse numérique" }
+      }
     }
   }
 }
