@@ -1,7 +1,7 @@
 import { Card } from 'ts-fsrs';
 import { Carte } from '../models/paquet';
 import { nouvelleCarte } from './planification';
-import { compter, construireSeance, melanger } from './seance';
+import { compter, construireSeance, construireSeanceLibre, melanger } from './seance';
 
 const source = { fichier: 'cours.pdf', lieu: 'p. 1' };
 const carte = (id: string): Carte => ({ id, type: 'vrai_faux', enonce: id, vrai: true, explication: 'x', source });
@@ -50,5 +50,12 @@ describe('melanger', () => {
     const m = melanger(origine, () => 0.3);
     expect([...m].sort()).toEqual(origine);
     expect(origine).toEqual([1, 2, 3, 4, 5]);
+  });
+});
+
+describe('construireSeanceLibre', () => {
+  it('contient toutes les cartes, même celles qui ne sont pas encore dues', () => {
+    const ids = construireSeanceLibre(cartes).map((c) => c.id).sort();
+    expect(ids).toEqual(['a', 'b', 'c', 'd', 'e']);
   });
 });

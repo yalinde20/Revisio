@@ -58,3 +58,8 @@ export function construireSeance(
   ).slice(0, maxNouvelles);
   return melanger([...echues, ...nouvelles], alea);
 }
+
+/** Révision libre : toutes les cartes du cours, dans un ordre aléatoire, sans tenir compte du calendrier FSRS. */
+export function construireSeanceLibre(cartes: Carte[], alea?: () => number): Carte[] {
+  return melanger(cartes, alea);
+}

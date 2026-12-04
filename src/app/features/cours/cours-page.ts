@@ -34,6 +34,9 @@ import { rendreMarkdownEnLigne } from '../../core/util/markdown';
           >
             {{ c.aRevoir + c.nouvelles === 0 ? 'Rien à réviser pour le moment' : 'Réviser les cartes' }}
           </a>
+          <a [routerLink]="['/cours', p.id, 'cartes']" [queryParams]="{ mode: 'libre' }" class="btn btn-secondaire mt-2 w-full">
+            Tout relire (révision libre, sans modifier la progression)
+          </a>
         }
       </section>
 
