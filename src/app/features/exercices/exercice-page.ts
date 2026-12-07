@@ -1,5 +1,7 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { genererExercice } from '../../core/engine/generateurs';
+import { graineAleatoire } from '../../core/engine/generateurs/alea';
 import { LigneParsons, preparerParsons, verifierParsons } from '../../core/engine/parsons';
 import { Exercice, Paquet } from '../../core/models/paquet';
 import { ResultatEtape, Saisies, cleCase, cleChamp, saisiesInitiales, solutionEtape, verifierEtape } from '../../core/engine/tableaux';
@@ -21,6 +23,12 @@ import { LIBELLES_TYPE_EXERCICE } from './libelles';
         {{ libelles[e.type] }} · difficulté {{ e.difficulte }}/3
       </p>
       <h1 class="mb-4 text-2xl font-bold">{{ e.titre }}</h1>
+      @if (e.generateur && valeursTirees()) {
+        <p class="mb-4 flex flex-wrap items-center gap-3 text-sm text-gray-600 dark:text-gray-400">
+          <span>Les valeurs sont tirées au hasard à chaque ouverture.</span>
+          <button type="button" class="btn btn-secondaire" (click)="nouvellesValeurs()">Nouvelles valeurs</button>
+        </p>
+      }
 
       <section class="carte mb-4">
         <div class="markdown" [innerHTML]="html(e.enonce)"></div>
@@ -245,7 +253,11 @@ export class ExercicePage implements OnInit {
   protected readonly html = rendreMarkdown;
 
   private paquet?: Paquet;
+  /** Exercice tel que publié dans le paquet (avant tirage des valeurs). */
+  private base?: Exercice;
   protected readonly exercice = signal<Exercice | null>(null);
+  /** Vrai si les valeurs affichées viennent d'un tirage (sinon contenu statique du paquet). */
+  protected readonly valeursTirees = signal(false);
   protected readonly erreur = signal('');
   protected readonly indicesVus = signal(0);
   protected readonly brouillon = signal('');
@@ -273,14 +285,34 @@ export class ExercicePage implements OnInit {
       this.paquet = await this.catalogue.paquet(this.coursId);
       const e = this.paquet.exercices.find((x) => x.id === this.route.snapshot.paramMap.get('exoId'));
       if (!e) throw new Error('exercice introuvable');
-      this.exercice.set(e);
-      if (e.type === 'parsons' && e.lignes) this.disponibles.set(preparerParsons(e.lignes, e.distracteurs));
-      if (e.type === 'tableaux' && e.etapes) {
-        this.saisies.set(Object.fromEntries(e.etapes.map((et, n) => [n, saisiesInitiales(et)])));
-      }
+      this.base = e;
+      this.demarrer(e);
     } catch {
       this.erreur.set("Cet exercice est introuvable ou n'a pas pu être chargé.");
     }
+  }
+
+  /** Prépare l'exercice : tire de nouvelles valeurs si un générateur est défini, et remet l'état à zéro. */
+  private demarrer(base: Exercice): void {
+    const genere = base.generateur ? genererExercice(base, graineAleatoire()) : null;
+    const e = genere ?? base;
+    this.valeursTirees.set(genere !== null);
+    this.indicesVus.set(0);
+    this.brouillon.set('');
+    this.correctionVisible.set(false);
+    this.etape.set(0);
+    this.retours.set({});
+    this.validees.set(new Set());
+    this.ratees.set(new Set());
+    this.choisies.set([]);
+    this.verification.set(null);
+    this.disponibles.set(e.type === 'parsons' && e.lignes ? preparerParsons(e.lignes, e.distracteurs) : []);
+    this.saisies.set(e.type === 'tableaux' && e.etapes ? Object.fromEntries(e.etapes.map((et, n) => [n, saisiesInitiales(et)])) : {});
+    this.exercice.set(e);
+  }
+
+  protected nouvellesValeurs(): void {
+    if (this.base) this.demarrer(this.base);
   }
 
   protected choisir(l: LigneParsons): void {

@@ -80,6 +80,17 @@ export interface EtapeTableaux {
   explication?: string;
 }
 
+/**
+ * Générateur de valeurs : l'app tire de nouvelles valeurs à chaque ouverture de l'exercice et calcule elle-même
+ * l'énoncé, les données, les étapes et la correction. Le contenu statique de l'exercice sert de secours.
+ */
+export interface Generateur {
+  /** Identifiant du générateur (ex. `little-complet`, `integrale-main`). */
+  type: string;
+  /** Paramètres propres au générateur (taille, plages de valeurs...). */
+  [parametre: string]: unknown;
+}
+
 export interface Exercice extends ElementBase {
   type: TypeExercice;
   titre: string;
@@ -91,6 +102,8 @@ export interface Exercice extends ElementBase {
   distracteurs?: string[];
   /** Type `tableaux` uniquement : étapes à compléter dans l'ordre. */
   etapes?: EtapeTableaux[];
+  /** Valeurs tirées au hasard à chaque ouverture (type `tableaux`). */
+  generateur?: Generateur;
   indices?: string[];
   correction: string;
   difficulte: 1 | 2 | 3;

@@ -27,6 +27,12 @@ const warn = (m) => avertissements.push(m);
 
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const ORIGINES = ['cours', 'notes_perso', 'bonus'];
+// Générateurs connus de l'app Revisio (src/app/core/engine/generateurs/index.ts)
+const GENERATEURS = [
+  'little-complet', 'little-reduction', 'little-regrets', 'little-separation', 'little-sous-circuits', 'little-cycles', 'little-euclidien',
+  'integrale-main', 'integrale-sorties', 'integrale-mc-pa', 'integrale-mc-aa',
+  'numpy-linspace', 'numpy-matrice', 'numpy-carre', 'numpy-vectorisation', 'numpy-indicateurs', 'numpy-axes', 'numpy-markov-site', 'numpy-markov-invariante',
+];
 const EXO_TYPES = ['question', 'prediction', 'requete', 'parsons', 'debogage', 'calcul', 'tableaux'];
 const SRC_TYPES = ['pdf', 'docx', 'md', 'txt', 'image', 'autre'];
 
@@ -34,7 +40,7 @@ const CLES = {
   racine: ['schemaVersion', 'id', 'matiere', 'titre', 'description', 'genereLe', 'sources', 'cartes', 'qcm', 'exercices', 'fiche', 'carteMentale', 'pointsAVerifier'],
   carte: ['id', 'type', 'enonce', 'vrai', 'reponses', 'explication', 'tags', 'source', 'aVerifier', 'origine'],
   qcm: ['id', 'serie', 'enonce', 'options', 'difficulte', 'tags', 'source', 'aVerifier', 'origine'],
-  exercice: ['id', 'type', 'titre', 'section', 'enonce', 'donnees', 'lignes', 'distracteurs', 'etapes', 'indices', 'correction', 'difficulte', 'tags', 'source', 'aVerifier', 'origine'],
+  exercice: ['id', 'type', 'titre', 'section', 'enonce', 'donnees', 'lignes', 'distracteurs', 'etapes', 'generateur', 'indices', 'correction', 'difficulte', 'tags', 'source', 'aVerifier', 'origine'],
   option: ['texte', 'correcte', 'explication'],
 };
 
@@ -181,6 +187,12 @@ function verifierEtapes(etapes, ou) {
   if (e.type !== 'parsons' && ('lignes' in e || 'distracteurs' in e)) err(`${ou} : lignes et distracteurs réservés au type parsons`);
   if (e.type === 'tableaux') verifierEtapes(e.etapes, ou);
   else if ('etapes' in e) err(`${ou} : etapes réservé au type tableaux`);
+  if ('generateur' in e) {
+    if (e.type !== 'tableaux') err(`${ou} : generateur réservé au type tableaux`);
+    else if (typeof e.generateur?.type !== 'string' || !GENERATEURS.includes(e.generateur.type)) {
+      err(`${ou} : generateur.type inconnu « ${e.generateur?.type} » (attendu : ${GENERATEURS.join(', ')})`);
+    }
+  }
 });
 
 // Points à vérifier

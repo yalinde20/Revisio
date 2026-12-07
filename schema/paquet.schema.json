@@ -108,6 +108,15 @@
         "origine": { "enum": ["cours", "notes_perso", "bonus"] }
       }
     },
+    "generateur": {
+      "type": "object",
+      "description": "tableaux uniquement : l'app tire de nouvelles valeurs à chaque ouverture de l'exercice et recalcule énoncé, données, étapes et correction. Le contenu statique (enonce, donnees, etapes, correction) reste obligatoire : il sert de secours et de rendu Markdown.",
+      "required": ["type"],
+      "properties": {
+        "type": { "type": "string", "minLength": 1, "description": "little-complet, little-reduction, little-regrets, little-separation, little-sous-circuits, little-cycles, little-euclidien, integrale-main, integrale-sorties, integrale-mc-pa, integrale-mc-aa, numpy-linspace, numpy-matrice, numpy-carre, numpy-vectorisation, numpy-indicateurs, numpy-axes, numpy-markov-site, numpy-markov-invariante" }
+      },
+      "additionalProperties": true
+    },
     "exercice": {
       "type": "object",
       "required": ["id", "type", "titre", "enonce", "correction", "difficulte", "source"],
@@ -122,6 +131,7 @@
         "lignes": { "type": "array", "minItems": 2, "items": { "type": "string" }, "description": "parsons uniquement : lignes de la solution dans le bon ordre" },
         "distracteurs": { "type": "array", "items": { "type": "string" }, "description": "parsons uniquement : lignes fausses à écarter" },
         "etapes": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/etapeTableaux" }, "description": "tableaux uniquement : étapes à compléter dans l'ordre (grilles de cases et champs de saisie vérifiés par l'app)" },
+        "generateur": { "$ref": "#/$defs/generateur" },
         "indices": { "type": "array", "items": { "type": "string" } },
         "correction": { "type": "string", "minLength": 1, "description": "Correction détaillée en Markdown" },
         "difficulte": { "enum": [1, 2, 3] },
@@ -132,7 +142,7 @@
       },
       "allOf": [
         { "if": { "properties": { "type": { "const": "parsons" } } }, "then": { "required": ["lignes"] } },
-        { "if": { "properties": { "type": { "const": "tableaux" } } }, "then": { "required": ["etapes"] }, "else": { "not": { "required": ["etapes"] } } }
+        { "if": { "properties": { "type": { "const": "tableaux" } } }, "then": { "required": ["etapes"] }, "else": { "not": { "anyOf": [{ "required": ["etapes"] }, { "required": ["generateur"] }] } } }
       ]
     },
     "etapeTableaux": {
