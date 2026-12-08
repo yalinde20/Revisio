@@ -3,13 +3,14 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Paquet } from '../../core/models/paquet';
 import { CatalogueService } from '../../core/services/catalogue.service';
 import { transformerCarteMentale } from '../../core/util/carte-mentale';
+import { CodeCopier } from '../../shared/code-copier';
 import { rendreMarkdown } from '../../core/util/markdown';
 
 type Onglet = 'fiche' | 'carte';
 
 @Component({
   selector: 'app-fiche-page',
-  imports: [RouterLink],
+  imports: [RouterLink, CodeCopier],
   template: `
     <a [routerLink]="['/cours', coursId]" class="text-sm text-indigo-700 hover:underline dark:text-indigo-300">← Retour au cours</a>
 
@@ -24,7 +25,7 @@ type Onglet = 'fiche' | 'carte';
       </div>
 
       @if (onglet() === 'fiche') {
-        <article class="carte markdown" role="tabpanel" [innerHTML]="html(p.fiche)"></article>
+        <article class="carte markdown" appCodeCopier role="tabpanel" [innerHTML]="html(p.fiche)"></article>
       } @else {
         <div class="carte bg-white p-0 dark:bg-white" role="tabpanel">
           <svg #carte class="block h-[70vh] w-full" aria-label="Carte mentale du cours"></svg>

@@ -26,4 +26,23 @@ describe('rendu Markdown', () => {
     expect(propre.toLowerCase()).not.toMatch(/href="javascript:/);
     expect(propre).toContain('unsafe:javascript:');
   });
+
+  it('colore les blocs de code au langage connu et garde les classes après nettoyage', () => {
+    const html = rendreMarkdown('```java\nint x = 1; // note\n```');
+    expect(html).toContain('class="hljs language-java"');
+    expect(html).toContain('hljs-comment');
+    expect(nettoyer(html)).toContain('hljs-comment');
+  });
+
+  it('échappe le code sans langage ou au langage inconnu, sans le colorer', () => {
+    const html = rendreMarkdown('```\n<b>a</b> && b\n```');
+    expect(html).toContain('&lt;b&gt;a&lt;/b&gt; &amp;&amp; b');
+    expect(html).not.toContain('hljs');
+    expect(rendreMarkdown('```cobol\nMOVE 1 TO X\n```')).not.toContain('hljs');
+  });
+
+  it("n'exécute pas le HTML écrit dans un bloc de code coloré", () => {
+    const propre = nettoyer(rendreMarkdown('```xml\n<img src=x onerror="alert(1)">\n```'));
+    expect(propre).not.toContain('<img');
+  });
 });

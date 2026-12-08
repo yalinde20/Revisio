@@ -7,12 +7,13 @@ import { Exercice, Paquet } from '../../core/models/paquet';
 import { ResultatEtape, Saisies, cleCase, cleChamp, saisiesInitiales, solutionEtape, verifierEtape } from '../../core/engine/tableaux';
 import { CatalogueService } from '../../core/services/catalogue.service';
 import { ProgressionService } from '../../core/services/progression.service';
+import { CodeCopier } from '../../shared/code-copier';
 import { rendreMarkdown } from '../../core/util/markdown';
 import { LIBELLES_TYPE_EXERCICE } from './libelles';
 
 @Component({
   selector: 'app-exercice-page',
-  imports: [RouterLink],
+  imports: [RouterLink, CodeCopier],
   template: `
     <a [routerLink]="['/cours', coursId, 'exercices']" class="text-sm text-indigo-700 hover:underline dark:text-indigo-300">← Exercices</a>
 
@@ -31,9 +32,9 @@ import { LIBELLES_TYPE_EXERCICE } from './libelles';
       }
 
       <section class="carte mb-4">
-        <div class="markdown" [innerHTML]="html(e.enonce)"></div>
+        <div class="markdown" appCodeCopier [innerHTML]="html(e.enonce)"></div>
         @if (e.donnees) {
-          <div class="markdown mt-3" [innerHTML]="html(e.donnees)"></div>
+          <div class="markdown mt-3" appCodeCopier [innerHTML]="html(e.donnees)"></div>
         }
         @if (e.aVerifier) {
           <p class="mt-3 text-xs text-amber-700 dark:text-amber-300">⚠ Point à vérifier avec l'enseignant.</p>
@@ -100,7 +101,7 @@ import { LIBELLES_TYPE_EXERCICE } from './libelles';
         @for (et of e.etapes.slice(0, etape() + 1); track $index; let n = $index) {
           <section class="carte mb-4">
             <h2 class="mb-2 font-semibold">Étape {{ n + 1 }} sur {{ e.etapes.length }}</h2>
-            <div class="markdown mb-3" [innerHTML]="html(et.consigne)"></div>
+            <div class="markdown mb-3" appCodeCopier [innerHTML]="html(et.consigne)"></div>
             @for (g of et.tableaux ?? []; track $index; let gi = $index) {
               <div class="mb-4 overflow-x-auto">
                 @if (g.titre) {
@@ -172,7 +173,7 @@ import { LIBELLES_TYPE_EXERCICE } from './libelles';
                 }
               }
               @if (et.explication && etapeValidee(n)) {
-                <div class="markdown mb-3" [innerHTML]="html(et.explication)"></div>
+                <div class="markdown mb-3" appCodeCopier [innerHTML]="html(et.explication)"></div>
               }
               @if (etapeValidee(n)) {
                 <button type="button" class="btn btn-primaire w-full" (click)="suivante(e.etapes.length)">
@@ -225,7 +226,7 @@ import { LIBELLES_TYPE_EXERCICE } from './libelles';
               }
             </ol>
           }
-          <div class="markdown" [innerHTML]="html(e.correction)"></div>
+          <div class="markdown" appCodeCopier [innerHTML]="html(e.correction)"></div>
           <p class="mt-3 text-xs text-gray-500">Source : {{ e.source.fichier }}@if (e.source.lieu) {, {{ e.source.lieu }}}</p>
         </section>
 
