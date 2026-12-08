@@ -206,6 +206,21 @@ if (nbCartes > 0 && nbVrai + nbFaux > 4) {
   const part = nbVrai / (nbVrai + nbFaux);
   if (part > 0.65 || part < 0.35) warn(`vrai/faux déséquilibré : ${nbVrai} vrais pour ${nbFaux} faux (viser 40 à 60 % de vrais, sinon la réponse se devine)`);
 }
+// QCM : la bonne réponse ne doit pas se deviner à sa longueur (seulement les questions à une seule bonne réponse)
+{
+  let nb = 0;
+  let plusLongue = 0;
+  for (const q of p?.qcm ?? []) {
+    const o = Array.isArray(q?.options) ? q.options : [];
+    if (o.filter((x) => x?.correcte === true).length !== 1) continue;
+    const longueurs = o.map((x) => String(x?.texte ?? '').length);
+    nb++;
+    if (longueurs[o.findIndex((x) => x?.correcte === true)] >= Math.max(...longueurs)) plusLongue++;
+  }
+  if (nb >= 8 && plusLongue / nb > 0.4) {
+    warn(`QCM : la bonne réponse est la plus longue dans ${plusLongue} questions sur ${nb} (${Math.round((100 * plusLongue) / nb)} %, viser 40 % au plus) : rallonger des distracteurs ou raccourcir la bonne réponse`);
+  }
+}
 if (nbCartes === 0 && (p?.qcm ?? []).length === 0 && (p?.exercices ?? []).length === 0) warn('paquet sans carte, sans QCM et sans exercice');
 if (sansLieu > 0) warn(`${sansLieu} éléments sans source.lieu (page ou slide à indiquer)`);
 const aVerifier = [...(p?.cartes ?? []), ...(p?.qcm ?? []), ...(p?.exercices ?? [])].filter((x) => x?.aVerifier).length;
