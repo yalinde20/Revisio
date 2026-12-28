@@ -114,3 +114,29 @@ describe('progression : résultats', () => {
     await assertFails(setDoc(doc(db, 'utilisateurs', 'u1', 'resultats', 'r1'), { ...resultat(), extra: 1 }));
   });
 });
+
+describe("réglages d'affichage", () => {
+  const reglages = (surcharge = {}) => ({ etudes: ['bts-me'], masques: ['nosql-mongodb'], majLe: '2026-12-28T10:00:00.000Z', ...surcharge });
+  it('permet au propriétaire de lire et écrire ses réglages, listes vides comprises', async () => {
+    const ref = doc(autorise(), 'utilisateurs', 'u1', 'reglages', 'affichage');
+    await assertSucceeds(getDoc(ref));
+    await assertSucceeds(setDoc(ref, reglages()));
+    await assertSucceeds(setDoc(ref, reglages({ masques: [] })));
+    await assertSucceeds(getDoc(ref));
+  });
+  it("refuse ceux d'un autre, un compte non autorisé et un autre document", async () => {
+    const db = autorise();
+    await assertFails(getDoc(doc(db, 'utilisateurs', 'u2', 'reglages', 'affichage')));
+    await assertFails(setDoc(doc(db, 'utilisateurs', 'u2', 'reglages', 'affichage'), reglages()));
+    await assertFails(setDoc(doc(db, 'utilisateurs', 'u1', 'reglages', 'autre'), reglages()));
+    await assertFails(setDoc(doc(autorise('u9', 'inconnu@example.com'), 'utilisateurs', 'u9', 'reglages', 'affichage'), reglages()));
+  });
+  it('refuse les documents mal formés ou trop gros', async () => {
+    const ref = doc(autorise(), 'utilisateurs', 'u1', 'reglages', 'affichage');
+    await assertFails(setDoc(ref, reglages({ extra: 1 })));
+    await assertFails(setDoc(ref, reglages({ etudes: 'bts-me' })));
+    await assertFails(setDoc(ref, reglages({ masques: Array(501).fill('a') })));
+    await assertFails(setDoc(ref, reglages({ etudes: ['x'.repeat(5000)] })));
+    await assertFails(setDoc(ref, { etudes: [], masques: [] }));
+  });
+});

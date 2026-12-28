@@ -11,6 +11,14 @@
     "id": { "$ref": "#/$defs/slug", "description": "Identifiant stable du cours, ex. nosql-mongodb" },
     "matiere": { "type": "string", "minLength": 1, "description": "Ex. Bases de données, Programmation mobile" },
     "titre": { "type": "string", "minLength": 1 },
+    "etudes": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "enum": ["but-info-3", "bts-me"] },
+      "description": "Études auxquelles le cours est destiné. L'app n'affiche que les cours des études choisies par l'élève. Absent : visible par tous"
+    },
+    "groupe": { "type": "string", "minLength": 1, "maxLength": 40, "description": "Groupe repliable de l'accueil dans l'étude, ex. UE7. Absent : cours affiché directement sous l'étude" },
     "description": { "type": "string" },
     "genereLe": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
     "sources": {

@@ -23,6 +23,16 @@ export const routes: Routes = [
         title: 'Revisio',
       },
       {
+        path: 'bienvenue',
+        loadComponent: () => import('./features/bienvenue/bienvenue-page').then((m) => m.BienvenuePage),
+        title: 'Mes études | Revisio',
+      },
+      {
+        path: 'parametres',
+        loadComponent: () => import('./features/parametres/parametres-page').then((m) => m.ParametresPage),
+        title: 'Paramètres | Revisio',
+      },
+      {
         path: 'cours/:id',
         loadComponent: () => import('./features/cours/cours-page').then((m) => m.CoursPage),
         title: 'Cours | Revisio',

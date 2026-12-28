@@ -20,11 +20,16 @@ npm run test:ci      # tests unitaires (Chrome sans interface)
 
 `public/content/` n'est **pas versionné** et n'est jamais déployé : le contenu dérive des cours des enseignants. En développement (`npm start`), l'app lit ces fichiers sans connexion. En production, elle lit Firestore.
 
+## Études et groupes
+
+Chaque paquet indique ses `etudes` et, si besoin, un `groupe` (ex. `UE7`). L'accueil n'affiche que les cours des études choisies par l'élève, et ceux qui n'ont pas d'étude. Pour ajouter une étude : `src/app/core/etudes.ts`, `scripts/valider-paquet.mjs` et `schema/paquet.schema.json`.
+
 ## Firebase (projet `revisio-6da4f`)
 
 - **Connexion** Google ; accès réservé aux e-mails de la collection `autorises`.
 - **Contenu** : `catalogue/{id}` (fiche du cours) et `cours/{id}` (paquet), en lecture seule pour les comptes autorisés.
 - **Progression** : `utilisateurs/{uid}/cartes` et `utilisateurs/{uid}/resultats`, synchronisée avec IndexedDB (la version la plus récente gagne, fonctionne hors ligne).
+- **Réglages** : `utilisateurs/{uid}/reglages/affichage` (études suivies, cours masqués), gardés aussi sur l'appareil. C'est un filtre d'affichage, pas un contrôle d'accès : tout compte autorisé peut lire tous les cours.
 - **Règles** : `firestore.rules`, testées sur l'émulateur avec `npm run test:rules` (Java requis).
 - Tester Firebase en local : `localStorage.setItem('revisio.firebase', '1')` dans la console du navigateur, puis recharger.
 
@@ -34,6 +39,7 @@ Ils utilisent la clé du compte de service, rangée **hors des dépôts** dans `
 
 ```bash
 npm run publier -- chemin/vers/paquet.json     # publie un cours (le valide d'abord)
+npm run publier -- --fiches a.json b.json      # met à jour le catalogue seul (études, groupe, titre)
 npm run publier -- --retirer <id>              # retire un cours
 npm run autoriser -- eleve@gmail.com           # ajoute un e-mail à la liste blanche
 npm run autoriser -- --retirer eleve@gmail.com

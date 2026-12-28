@@ -79,6 +79,25 @@ service cloud.firestore {
         && texteCourt(d.date, 40);
     }
 
+    // Réglages d'affichage : études suivies et cours masqués (un seul document par compte)
+    match /utilisateurs/{uid}/reglages/affichage {
+      allow read, delete: if proprietaire(uid);
+      allow create, update: if proprietaire(uid) && reglagesValides(request.resource.data);
+    }
+
+    // `join` échoue si un élément n'est pas un texte, et borne la taille totale
+    function listeTextes(l, maxElements, maxCaracteres) {
+      return l is list && l.size() <= maxElements && l.join(',').size() <= maxCaracteres;
+    }
+
+    function reglagesValides(d) {
+      return d.keys().hasOnly(['etudes', 'masques', 'majLe'])
+        && d.keys().hasAll(['etudes', 'masques', 'majLe'])
+        && listeTextes(d.etudes, 20, 1000)
+        && listeTextes(d.masques, 500, 40000)
+        && texteCourt(d.majLe, 40);
+    }
+
     match /{autre=**} {
       allow read, write: if false;
     }

@@ -33,11 +33,13 @@ const GENERATEURS = [
   'integrale-main', 'integrale-sorties', 'integrale-mc-pa', 'integrale-mc-aa',
   'numpy-linspace', 'numpy-matrice', 'numpy-carre', 'numpy-vectorisation', 'numpy-indicateurs', 'numpy-axes', 'numpy-markov-site', 'numpy-markov-invariante',
 ];
+// Études connues de l'app Revisio (src/app/core/etudes.ts)
+const ETUDES = ['but-info-3', 'bts-me'];
 const EXO_TYPES = ['question', 'prediction', 'requete', 'parsons', 'debogage', 'calcul', 'tableaux'];
 const SRC_TYPES = ['pdf', 'docx', 'md', 'txt', 'image', 'autre'];
 
 const CLES = {
-  racine: ['schemaVersion', 'id', 'matiere', 'titre', 'description', 'genereLe', 'sources', 'cartes', 'qcm', 'exercices', 'fiche', 'carteMentale', 'pointsAVerifier'],
+  racine: ['schemaVersion', 'id', 'matiere', 'titre', 'etudes', 'groupe', 'description', 'genereLe', 'sources', 'cartes', 'qcm', 'exercices', 'fiche', 'carteMentale', 'pointsAVerifier'],
   carte: ['id', 'type', 'enonce', 'vrai', 'reponses', 'explication', 'tags', 'source', 'aVerifier', 'origine'],
   qcm: ['id', 'serie', 'enonce', 'options', 'difficulte', 'tags', 'source', 'aVerifier', 'origine'],
   exercice: ['id', 'type', 'titre', 'section', 'enonce', 'donnees', 'lignes', 'distracteurs', 'etapes', 'generateur', 'indices', 'correction', 'difficulte', 'tags', 'source', 'aVerifier', 'origine'],
@@ -59,6 +61,13 @@ if (typeof p !== 'object' || p === null || Array.isArray(p)) {
   for (const k of ['matiere', 'titre', 'fiche', 'carteMentale']) if (!chaine(p[k])) err(`${k} manquant ou vide`);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(p.genereLe ?? '')) err('genereLe doit être une date AAAA-MM-JJ');
   for (const k of ['sources', 'cartes', 'qcm', 'exercices', 'pointsAVerifier']) if (!Array.isArray(p[k])) err(`${k} doit être un tableau`);
+  if (p.etudes === undefined) warn('etudes absent : le cours sera affiché à tout le monde, sous « Autres cours »');
+  else if (!Array.isArray(p.etudes) || p.etudes.length === 0) err('etudes doit être une liste non vide');
+  else {
+    for (const e of p.etudes) if (!ETUDES.includes(e)) err(`etudes : « ${e} » inconnue (attendu : ${ETUDES.join(', ')})`);
+    if (new Set(p.etudes).size !== p.etudes.length) err('etudes : doublon');
+  }
+  if (p.groupe !== undefined && (!chaine(p.groupe) || p.groupe.length > 40)) err('groupe doit être un texte de 1 à 40 caractères');
   // La carte mentale est affichée par markmap, qui n'échappe pas le HTML : aucun chevron autorisé (audit RT-01)
   if (typeof p.carteMentale === 'string' && /[<>]/.test(p.carteMentale)) err('carteMentale ne doit pas contenir de HTML (caractères < et >)');
 }

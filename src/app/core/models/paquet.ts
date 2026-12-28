@@ -120,6 +120,10 @@ export interface Paquet {
   id: string;
   matiere: string;
   titre: string;
+  /** Identifiants des études concernées (voir `core/etudes.ts`). Absent : visible par tous. */
+  etudes?: string[];
+  /** Groupe repliable de l'accueil, ex. « UE7 ». Absent : affiché directement sous l'étude. */
+  groupe?: string;
   description?: string;
   genereLe: string;
   sources: PaquetSource[];
@@ -136,6 +140,10 @@ export interface EntreeCatalogue {
   id: string;
   matiere: string;
   titre: string;
+  /** Identifiants des études concernées (voir `core/etudes.ts`). Absent : visible par tous. */
+  etudes?: string[];
+  /** Groupe repliable de l'accueil, ex. « UE7 ». Absent : affiché directement sous l'étude. */
+  groupe?: string;
   genereLe: string;
   nbCartes: number;
   nbQcm: number;
