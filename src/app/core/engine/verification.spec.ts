@@ -10,6 +10,20 @@ describe('normaliser', () => {
   it("retire l'article initial", () => {
     expect(normaliser("L'adaptateur")).toBe('adaptateur');
     expect(normaliser('Un callback')).toBe('callback');
+    expect(normaliser('La lactation')).toBe('lactation');
+    expect(normaliser('de la lactation')).toBe('lactation');
+  });
+  it("ne rogne pas un mot qui commence comme un article", () => {
+    expect(normaliser('lactation')).toBe('lactation');
+    expect(normaliser('durée')).toBe('duree');
+    expect(normaliser('unité')).toBe('unite');
+    expect(normaliser('descente')).toBe('descente');
+    expect(normaliser('lait')).toBe('lait');
+  });
+  it('accepte la réponse avec ou sans article', () => {
+    expect(verifierReponse('lactation', ['lactation'])).toBe('exacte');
+    expect(verifierReponse('la lactation', ['lactation'])).toBe('exacte');
+    expect(verifierReponse('lactation', ['la lactation'])).toBe('exacte');
   });
 });
 

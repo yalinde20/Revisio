@@ -5,7 +5,8 @@
  */
 export type ResultatVerification = 'exacte' | 'proche' | 'fausse';
 
-const ARTICLES = /^(le|la|les|l'|un|une|des|du|de la|de l')\s*/;
+// Un article n'est retiré que s'il forme un mot entier (suivi d'un espace), sauf l'apostrophe.
+const ARTICLES = /^(?:l'|de l'|(?:le|la|les|un|une|des|du|de la)\s+)\s*/;
 
 export function normaliser(texte: string): string {
   return texte
